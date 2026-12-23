@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Kapr na útěku</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:dark;--deep:#05363b;--mid:#0d6266;--ice:#e4f5f1;--ink:#06292d;--carp:#ff6b3d;--gold:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--deep);color:var(--ice);font:500 17px/1.4 "Baloo 2",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+h1,h2,p{margin:0;text-wrap:balance}
+h1,h2{font-weight:800;font-size:clamp(34px,10vw,52px);line-height:1.05}
+button{font:700 18px/1.1 "Baloo 2",system-ui,sans-serif;color:inherit;border:0;background:none;min-height:44px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.main{background:var(--carp);color:#2a0d02;border-radius:99px;padding:14px 38px;font-size:22px}
+section{position:fixed;inset:0;display:flex;flex-direction:column;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+[hidden]{display:none!important}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;max-width:560px;margin:0 auto;font-weight:700}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#intro{align-items:center;justify-content:space-between;text-align:center;background:linear-gradient(#b9e3e0 0 17%,#e9f8f5 17% 20%,#0f7276 20%,#05363b 75%)}
+#intro h1{color:var(--ink);padding-top:3vh}
+#poster{flex:1;width:100%;min-height:0}
+#intro p{max-width:32ch;margin:0 auto 16px}
+#intro .main{margin-bottom:max(2vh,10px)}
+</style>
+<section id="intro">
+  <h1>Kapr na útěku</h1>
+  <canvas id="poster" role="img" aria-label="Oranžový kapr pod ledem rybníka, za ním podběrák"></canvas>
+  <div>
+    <p>Dvě kola tě dělí od dárku. Nejdřív proveď kapra rybníkem, pak vylušti sudoku.</p>
+    <button class="main" id="start">Začít</button>
+  </div>
+</section>
+
+<style>
+#game{touch-action:none}
+#lives{display:flex;gap:4px;height:26px}
+#lives canvas{width:34px;height:26px}
+#field{flex:1;min-height:0;display:grid;place-items:center;margin-top:6px}
+#cv{display:block;touch-action:none}
+#tip{text-align:center;font-size:16px;min-height:24px}
+</style>
+<section id="game" hidden>
+  <div class="row"><span id="lives" role="img" aria-label="Životy: 3"></span><span id="left"></span></div>
+  <div id="field"><canvas id="cv" role="img" aria-label="Bludiště v rybníku"></canvas></div>
+  <p id="tip"></p>
+</section>
+
+<style>
+#sud{gap:8px}
+#wrap{flex:1;min-height:0;container-type:size;display:grid;place-items:center}
+#board{width:min(100cqw,100cqh,620px);aspect-ratio:1;display:grid;grid-template:repeat(9,minmax(0,1fr))/repeat(9,minmax(0,1fr));background:var(--ink);border:3px solid var(--ink);border-radius:8px;overflow:hidden;gap:1px;container-type:inline-size}
+#board button{min-height:0;padding:0;background:var(--ice);color:#0a6a86;font-size:6.6cqw;line-height:1;display:grid;place-items:center;border-radius:0}
+#board .r{border-right:2px solid var(--ink)}#board .b{border-bottom:2px solid var(--ink)}
+#board .g{color:var(--ink)}
+#board .peer{background:#c9e6e1}#board .same{background:#8fd0cb}#board .sel{background:var(--gold)}
+#board .bad{color:#c4161c;text-decoration:underline;text-decoration-thickness:2px}
+#board button:focus-visible{outline-offset:-3px;outline-color:var(--carp)}
+.n{display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);width:94%;height:94%;font-size:2.9cqw;color:#0a4f57;place-items:center}
+.n b{background:#0a4f57;color:#fff;border-radius:2px;padding:0 .7cqw}
+#tools,#keys{display:grid;gap:6px;width:100%;max-width:560px;margin:0 auto}
+#tools{grid-template-columns:repeat(4,minmax(0,1fr))}
+#tools button{font-size:15px;background:var(--mid);border-radius:12px;padding:6px 2px}
+#tools [aria-pressed=true]{background:var(--gold);color:var(--ink)}
+#keys{grid-template-columns:repeat(9,minmax(0,1fr))}
+#keys button{background:var(--ice);color:var(--ink);border-radius:10px;font-size:28px;padding:8px 0 5px}
+#keys small{display:block;font-size:13px;font-weight:500}
+#keys button:disabled{opacity:.3}
+</style>
+<section id="sud" hidden>
+  <div class="row"><span>Kolo 2: Sudoku</span><span id="err"></span></div>
+  <div id="wrap"><div id="board" role="group" aria-label="Sudoku 9 krát 9"></div></div>
+  <div id="tools">
+    <button id="undo">Vrátit</button><button id="erase">Vymazat</button>
+    <button id="pen" aria-pressed="false">Tužka</button><button id="hint"></button>
+  </div>
+  <div id="keys"></div>
+</section>
+
+<style>
+#end{display:block;overflow:auto;text-align:center;background:#5f1c26;color:#ffe9c4;padding:0 0 max(24px,env(safe-area-inset-bottom))}
+#end>*{margin-inline:auto}
+#pic svg{display:block;width:min(100%,calc(74dvh*400/520));margin:0 auto}
+#end button{display:block;text-decoration:underline;text-underline-offset:4px;font-size:16px}
+#end #where{font-size:24px;margin-top:14px}
+#money{width:calc(100% - 44px);max-width:460px;margin:8px auto 14px;padding:18px 20px;border-radius:16px;background:#fff0d2;color:#4a2110;font:700 22px/1.3 "Baloo 2",system-ui,sans-serif;text-wrap:balance;-webkit-user-select:text;user-select:text}
+</style>
+<section id="end" hidden>
+  <div id="pic"><svg viewBox="0 0 400 520" role="img" aria-label="Kreslená absolventka práv v taláru a čepici drží diplom">
+<path fill="#8c2f36" d="M0 0h400v520H0z"/><path fill="#a53c41" d="M150 74h100v340H150z"/><g transform="translate(18 0)"><path d="M0 92h46v310H0z" fill="#f3dfbd"/><path d="M32 92h14v310H32z" fill="#dcbd8c"/><path d="M10 100v294M22 100v294" stroke="#e3c79b" stroke-width="3"/><path d="M-8 74h62v18H-8zM-8 400h62v20H-8z" fill="#fff0d2"/></g><g transform="translate(96 0)"><path d="M0 92h46v310H0z" fill="#f3dfbd"/><path d="M32 92h14v310H32z" fill="#dcbd8c"/><path d="M10 100v294M22 100v294" stroke="#e3c79b" stroke-width="3"/><path d="M-8 74h62v18H-8zM-8 400h62v20H-8z" fill="#fff0d2"/></g><g transform="translate(258 0)"><path d="M0 92h46v310H0z" fill="#f3dfbd"/><path d="M32 92h14v310H32z" fill="#dcbd8c"/><path d="M10 100v294M22 100v294" stroke="#e3c79b" stroke-width="3"/><path d="M-8 74h62v18H-8zM-8 400h62v20H-8z" fill="#fff0d2"/></g><g transform="translate(336 0)"><path d="M0 92h46v310H0z" fill="#f3dfbd"/><path d="M32 92h14v310H32z" fill="#dcbd8c"/><path d="M10 100v294M22 100v294" stroke="#e3c79b" stroke-width="3"/><path d="M-8 74h62v18H-8zM-8 400h62v20H-8z" fill="#fff0d2"/></g><path d="M0 0h400v62H0z" fill="#fff0d2"/><path d="M0 62h400v12H0z" fill="#dcbd8c"/>
+<path d="M0 420h400v100H0z" fill="#5f1c26"/><path d="M0 420h400v10H0z" fill="#7a2831"/>
+<g fill="none" stroke="#8c2f36" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" transform="translate(200 32)"><path d="M0-20V20M-12 21H12M-34-12H34M-34-12L-45 7H-23zM34-12L23 7H45z"/></g><rect x="40" y="130" width="8" height="13" rx="2" fill="#d8433b" transform="rotate(10 40 130)"/><rect x="88" y="60" width="8" height="13" rx="2" fill="#e7b93e" transform="rotate(76 88 60)"/><rect x="140" y="28" width="8" height="13" rx="2" fill="#fff" transform="rotate(80 140 28)"/><rect x="300" y="46" width="8" height="13" rx="2" fill="#d8433b" transform="rotate(30 300 46)"/><rect x="352" y="120" width="8" height="13" rx="2" fill="#e7b93e" transform="rotate(34 352 120)"/><rect x="70" y="220" width="8" height="13" rx="2" fill="#fff" transform="rotate(40 70 220)"/><rect x="334" y="214" width="8" height="13" rx="2" fill="#fff" transform="rotate(88 334 214)"/><rect x="262" y="18" width="8" height="13" rx="2" fill="#e7b93e" transform="rotate(34 262 18)"/><rect x="26" y="300" width="8" height="13" rx="2" fill="#e7b93e" transform="rotate(2 26 300)"/><rect x="372" y="290" width="8" height="13" rx="2" fill="#d8433b" transform="rotate(84 372 290)"/>
+<path d="M200 262C250 262 280 274 292 310L330 520H70L108 310C120 274 150 262 200 262z" fill="#2d2640"/>
+<path d="M200 262C250 262 280 274 292 310L330 520H262L240 290z" fill="#1f1a2b"/><path d="M150 330L128 520M262 340L276 520" stroke="#433a5e" stroke-width="4" fill="none"/>
+<path d="M168 262L200 330L232 262L216 254H184z" fill="#fff"/><path d="M160 264L200 356L240 264L256 270L206 520H194L144 270z" fill="#b3263a"/><path d="M200 356L240 264L256 270L206 520H200z" fill="#8f1c2f"/><path d="M170 262L200 332L230 262L218 255L200 306L182 255z" fill="#fff"/>
+<g transform="translate(200 200)"><path d="M-44-10C-48-58 48-58 44-10C46 30 58 66 52 104C30 116-30 116-52 104C-58 66-46 30-44-10z" fill="#a85f27"/>
+<path d="M-11 34h22v30q-11 12-22 0z" fill="#eeb999"/><path d="M-11 42q11 12 22 2v-6h-22z" fill="#d99a78"/>
+<ellipse cx="-37" cy="4" rx="7" ry="10" fill="#eeb999"/><ellipse cx="37" cy="4" rx="7" ry="10" fill="#eeb999"/>
+<path d="M-37-8C-37-46 37-46 37-8C38 24 18 46 0 46S-38 24-37-8z" fill="#f8cfb2"/>
+<ellipse cx="-22" cy="17" rx="8" ry="5" fill="#f2a58c" opacity=".7"/><ellipse cx="22" cy="17" rx="8" ry="5" fill="#f2a58c" opacity=".7"/>
+<g fill="none" stroke="#3b2420" stroke-width="3" stroke-linecap="round"><path d="M-23 4q7-8 14 0M9 4q7-8 14 0"/><path d="M-24-10q7-5 14-2M10-12q7-3 14 2" stroke="#a85f27"/></g>
+<path d="M-12 23q12 6 24 0q-3 13-12 13t-12-13z" fill="#a92f3c"/><path d="M-9 25q9 4 18 0l-2 4h-14z" fill="#fff"/><path d="M-1 10q4 5-2 6" fill="none" stroke="#d99a78" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M-40 2C-46-46 46-46 40 2C34-14 22-24 4-28C-14-22-32-16-40 2z" fill="#d98a45"/><path d="M-40-4C-52 40-58 70-50 102C-36 96-34 50-36 14zM40-4C52 40 58 70 50 102C36 96 34 50 36 14z" fill="#d98a45"/>
+<path d="M-38-22Q0-44 38-22V-40H-38z" fill="#1f1a2b"/><path d="M0-72L70-46L0-22L-70-46z" fill="#2d2640"/><path d="M0-72L70-46L0-40z" fill="#3b3354"/><path d="M0-47Q40-44 54-38V-8" fill="none" stroke="#e7b93e" stroke-width="3"/><path d="M50-10h8l3 20h-14z" fill="#e7b93e"/></g>
+<path d="M112 312C84 372 96 420 176 424L186 392C142 388 138 366 152 330z" fill="#3b3354"/><path d="M288 312C316 372 304 420 224 424L214 392C258 388 262 366 248 330z" fill="#2d2640"/>
+<g transform="rotate(-24 200 408)"><rect x="118" y="392" width="164" height="32" rx="16" fill="#d8433b"/><path d="M130 416h140q-6 8-14 8H134q-8 0-14-8z" fill="#a92f2c"/><rect x="118" y="392" width="16" height="32" rx="7" fill="#e7b93e"/><rect x="266" y="392" width="16" height="32" rx="7" fill="#e7b93e"/></g>
+<ellipse cx="178" cy="412" rx="15" ry="18" fill="#f8cfb2"/><ellipse cx="222" cy="404" rx="15" ry="18" fill="#f8cfb2"/><g stroke="#d99a78" stroke-width="2.5" stroke-linecap="round"><path d="M170 408h15M170 416h15M215 400h15M215 408h15"/></g></svg></div>
+  <button id="where" aria-expanded="false" aria-controls="money">Kde najdeš peníze</button>
+  <div id="money" role="status" hidden>Obálku najdeš v knihovně.</div>
+  <button id="again">Hrát znovu od začátku</button>
+</section>
+
+<style>
+#over{z-index:5;align-items:center;justify-content:center;gap:18px;text-align:center;background:#042a2eee}
+#over p{max-width:30ch;font-size:19px}
+</style>
+<section id="over" hidden role="dialog" aria-modal="true" aria-labelledby="ot">
+  <h2 id="ot"></h2><p id="op"></p><button class="main" id="ob"></button>
+</section>
+
+<script>
+// ---------- nastavení ----------
+const MAZE = ["###############", "#.............#", "#.#####.#####.#", "#o...........o#", "#.#.#.###.#.#.#", "#...#.....#...#", "###.#.#.#.#.###", "#...#.. ..#...#", "#.#.#.###.#.#.#", "#...#.....#...#", "#.###.#.#.###.#", "#.....#.#.....#", "#.#.###.###.#.#", "#.#.........#.#", "#.#.#.###.#.#.#", "#o..#.. ..#..o#", "#.#.###.###.#.#", "#.............#", "###############"];
+const PUZZLE = "367008005502030879840001002720680000000000000000027083400800091296010308100900467";
+const KEY = "kapr-na-uteku-terezka-1";
+
+const $ = id => document.getElementById(id);
+const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
+
+// S = uložený postup; náhled přes #nahled-... se neukládá
+let S = { stage: "intro", tries: 0, b: null, notes: null, errors: 0, hints: 3 };
+let preview = false;
+function save() { if (!preview) try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function show(stage) {
+  S.stage = stage; save();
+  for (const id of ["intro", "game", "sud", "end"]) $(id).hidden = id !== stage;
+  if (stage === "intro") poster();
+  if (stage === "game") newGame();
+  if (stage === "sud") startSud();
+  if (stage === "end") { money(false); $("end").scrollTop = 0; }
+}
+function money(on) {                 // ukáže / skryje, kde jsou peníze
+  $("money").hidden = !on; $("where").setAttribute("aria-expanded", on);
+  if (on) $("money").scrollIntoView({ block: "center" });
+}
+function dialog(title, text, label, then) {
+  $("ot").textContent = title; $("op").textContent = text; $("ob").textContent = label;
+  $("over").hidden = false; $("ob").focus();
+  $("ob").onclick = () => { $("over").hidden = true; then(); };
+}
+
+// ---------- kresby ----------
+function carp(c, s, m) {            // kapr hledí doprava, s = délka, m = otevření tlamy 0..1
+  c.save(); c.scale(s, s);
+  c.fillStyle = "#d9481f";
+  c.beginPath(); c.moveTo(-.24, 0); c.quadraticCurveTo(-.42, -.1, -.52, -.29); c.quadraticCurveTo(-.44, 0, -.52, .29); c.quadraticCurveTo(-.42, .1, -.24, 0); c.fill();
+  c.beginPath(); c.moveTo(-.2, -.2); c.quadraticCurveTo(-.02, -.46, .16, -.2); c.fill();
+  c.beginPath(); c.moveTo(-.04, .2); c.quadraticCurveTo(-.12, .42, -.2, .38); c.lineTo(-.16, .16); c.fill();
+  const a = .08 + m * .55;
+  const body = new Path2D(); body.moveTo(.16, .03); body.lineTo(.5 * Math.cos(a), .3 * Math.sin(a));
+  body.bezierCurveTo(.3, .34, -.14, .32, -.34, 0); body.bezierCurveTo(-.14, -.34, .3, -.34, .5 * Math.cos(a), -.3 * Math.sin(a)); body.closePath();
+  c.fillStyle = "#ff6b3d"; c.fill(body);
+  c.save(); c.clip(body);
+  c.fillStyle = "#ffb08a"; c.beginPath(); c.ellipse(.02, .27, .42, .15, 0, 0, 7); c.fill();
+  c.strokeStyle = "#d9481f"; c.lineWidth = .022;
+  for (let i = 0; i < 3; i++) for (let j = -1; j < 2; j++) { c.beginPath(); c.arc(-.22 + i * .12 + (j ? .06 : 0), j * .1 - .02, .06, 1.6, 4.7); c.stroke(); }
+  c.restore();
+  c.fillStyle = "#fff"; c.beginPath(); c.arc(.23, -.1, .075, 0, 7); c.fill();
+  c.fillStyle = "#06292d"; c.beginPath(); c.arc(.25, -.1, .04, 0, 7); c.fill();
+  c.restore();
+}
+function net(c, s, col, scared, look) {   // podběrák s očima
+  c.save(); c.scale(s, s); c.lineCap = "round";
+  c.strokeStyle = "#8a5a34"; c.lineWidth = .1; c.beginPath(); c.moveTo(.24, .26); c.lineTo(.46, .48); c.stroke();
+  c.fillStyle = scared ? "#dff3ee55" : "#06292dcc"; c.beginPath(); c.arc(-.04, -.04, .36, 0, 7); c.fill();
+  c.save(); c.clip(); c.strokeStyle = scared ? "#e4f5f1" : col; c.globalAlpha = .55; c.lineWidth = .025;
+  for (let i = -5; i < 6; i++) { c.beginPath(); c.moveTo(i * .13 - .5, -.5); c.lineTo(i * .13 + .5, .5); c.moveTo(i * .13 + .5, -.5); c.lineTo(i * .13 - .5, .5); c.stroke(); }
+  c.restore();
+  c.strokeStyle = scared ? "#e4f5f1" : col; c.lineWidth = .09; c.beginPath(); c.arc(-.04, -.04, .36, 0, 7); c.stroke();
+  for (const e of [-.16, .08]) {
+    c.fillStyle = "#fff"; c.beginPath(); c.arc(e, -.06, scared ? .07 : .1, 0, 7); c.fill();
+    c.fillStyle = "#06292d"; c.beginPath(); c.arc(e + look[0] * .04, -.06 + look[1] * .04, .05, 0, 7); c.fill();
+  }
+  c.restore();
+}
+function fit(cv, w, h) {
+  const d = Math.min(devicePixelRatio || 1, 3);
+  cv.width = Math.round(w * d); cv.height = Math.round(h * d);
+  const c = cv.getContext("2d"); c.setTransform(d, 0, 0, d, 0, 0); return c;
+}
+function poster() {
+  const cv = $("poster"), w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
+  const c = fit(cv, w, h), s = Math.min(w * .74, h * .85);
+  c.fillStyle = "#ffffff14";
+  for (let i = 0; i < 4; i++) { const x = w * (.12 + i * .25); c.beginPath(); c.moveTo(x, 0); c.lineTo(x + w * .1, 0); c.lineTo(x - w * .04, h); c.lineTo(x - w * .2, h); c.fill(); }
+  c.fillStyle = "#04484c";
+  for (const [x, t] of [[.04, .5], [.1, .7], [.88, .62], [.95, .42]]) { c.beginPath(); c.moveTo(w * x - 9, h); c.quadraticCurveTo(w * x + 16, h * (1 - t / 2), w * x, h * (1 - t)); c.quadraticCurveTo(w * x + 30, h * (1 - t / 2), w * x + 11, h); c.fill(); }
+  c.save(); c.translate(w * .2, h * .3); c.scale(-1, 1); net(c, s * .42, "#e4f5f1", false, [-1, .4]); c.restore();
+  c.save(); c.translate(w * .55, h * .56); c.rotate(-.12); carp(c, s, .7); c.restore();
+  c.fillStyle = "#e4f5f1"; for (const [x, y, r] of [[.9, .3, 7], [.94, .2, 4], [.87, .14, 5]]) { c.globalAlpha = .7; c.beginPath(); c.arc(w * x, h * y, r, 0, 7); c.fill(); }
+}
+
+// ---------- kolo 1: bludiště ----------
+const W = MAZE[0].length, H = MAZE.length;
+const DIRS = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] };
+const wall = (x, y) => MAZE[y][x] === "#";
+let G = null, T = 20, ctx = null, bg = null;
+function newGame() {
+  const dots = MAZE.map(r => [...r].map(ch => ch === "." ? 1 : ch === "o" ? 2 : 0));
+  G = { dots, left: dots.flat().filter(Boolean).length, lives: 3, scare: 0, clock: 0, on: true };
+  places(); size(); lives();
+  $("tip").textContent = "Táhni prstem, kam má kapr plavat.";
+}
+function places() {
+  G.wait = 1.2; G.scare = 0; G.want = null;
+  G.me = { x: 7, y: 15, d: null, p: 0, face: 1, ang: 0 };
+  G.foes = ["#ffd23f", "#ff8fb1", "#8fe3ff"].map((col, i) => ({ x: 7, y: 7, d: null, p: 0, col, i, hold: 1 + i * 5 }));
+}
+function lives() {
+  $("lives").replaceChildren(...Array.from({ length: G.lives }, () => {
+    const k = document.createElement("canvas"), c = fit(k, 34, 26); c.translate(18, 13); carp(c, 32, .2); return k;
+  }));
+  $("lives").setAttribute("aria-label", "Životy: " + G.lives);
+  $("left").textContent = "Zbývá " + G.left;
+}
+function size() {
+  const f = $("field"); if (!f.clientWidth || !G) return;
+  T = Math.min(f.clientWidth / W, f.clientHeight / H);
+  const w = W * T, h = H * T; $("cv").style.width = w + "px"; $("cv").style.height = h + "px";
+  ctx = fit($("cv"), w, h);
+  bg = document.createElement("canvas"); const c = fit(bg, w, h); c.lineCap = "round";
+  const path = new Path2D();
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (wall(x, y)) {
+    const X = (x + .5) * T, Y = (y + .5) * T; path.moveTo(X, Y); path.lineTo(X + .01, Y);
+    if (x + 1 < W && wall(x + 1, y)) { path.moveTo(X, Y); path.lineTo(X + T, Y); }
+    if (y + 1 < H && wall(x, y + 1)) { path.moveTo(X, Y); path.lineTo(X, Y + T); }
+  }
+  c.save(); c.translate(0, T * .09); c.strokeStyle = "#03262a"; c.lineWidth = T * .46; c.stroke(path); c.restore();
+  c.strokeStyle = "#17888a"; c.lineWidth = T * .42; c.stroke(path);
+  c.save(); c.translate(0, -T * .09); c.strokeStyle = "#c9ece6"; c.lineWidth = T * .12; c.stroke(path); c.restore();
+}
+const free = (a, d) => d && !wall(a.x + d[0], a.y + d[1]);
+function move(a, dist, pick, arrive) {
+  if (!a.d) { a.d = pick(a); a.p = 0; if (!a.d) return; }
+  a.p += dist;
+  while (a.d && a.p >= 1) { a.x += a.d[0]; a.y += a.d[1]; a.p -= 1; if (arrive) arrive(); a.d = pick(a); if (!a.d) a.p = 0; }
+}
+const pos = a => [a.x + (a.d ? a.d[0] * a.p : 0), a.y + (a.d ? a.d[1] * a.p : 0)];
+function flip(a) { if (a.d) { a.x += a.d[0]; a.y += a.d[1]; a.d = [-a.d[0], -a.d[1]]; a.p = 1 - a.p; } }
+function steer(d) {
+  if (!G || !G.on) return;
+  G.want = d; const m = G.me;
+  if (m.d && d[0] === -m.d[0] && d[1] === -m.d[1]) flip(m);
+}
+const mePick = a => free(a, G.want) ? G.want : free(a, a.d) ? a.d : null;
+function eat() {
+  const m = G.me, v = G.dots[m.y][m.x]; if (!v) return;
+  G.dots[m.y][m.x] = 0; G.left--; $("left").textContent = "Zbývá " + G.left;
+  if (v === 2) { G.scare = 10; $("tip").textContent = "Zlatá šupinka! Teď se podběráky bojí tebe."; for (const f of G.foes) flip(f); }
+  if (!G.left) {
+    G.on = false;
+    dialog("Kapr je volný!", "První kolo máš za sebou. Teď si odpočiň u sudoku.", "Na sudoku", () => show("sud"));
+  }
+}
+function foePick(f) {
+  const o = Object.values(DIRS).filter(d => free(f, d) && !(f.d && d[0] === -f.d[0] && d[1] === -f.d[1]));
+  if (!o.length) return f.d ? [-f.d[0], -f.d[1]] : null;
+  const m = G.me, calm = G.clock % 18 < 7;
+  if (G.scare > 0 || Math.random() < .2 + f.i * .12) return o[Math.random() * o.length | 0];
+  const lead = f.i === 1 && m.d ? 3 : 0;
+  const tx = calm ? [13, 1, 13][f.i] : m.x + (lead ? m.d[0] * lead : 0), ty = calm ? [1, 1, 17][f.i] : m.y + (lead ? m.d[1] * lead : 0);
+  return o.sort((a, b) => Math.hypot(f.x + a[0] - tx, f.y + a[1] - ty) - Math.hypot(f.x + b[0] - tx, f.y + b[1] - ty))[0];
+}
+function tick(dt) {
+  if (G.wait > 0) { G.wait -= dt; return; }
+  G.clock += dt;
+  if (G.scare > 0 && (G.scare -= dt) <= 0) $("tip").textContent = "";
+  move(G.me, dt * 5.6, mePick, eat);
+  if (!G.on) return;
+  const slow = Math.max(.6, 1 - S.tries * .08);   // po každém neúspěchu o kousek snazší
+  const [mx, my] = pos(G.me);
+  for (const f of G.foes) {
+    if (f.hold > 0) { f.hold -= dt; continue; }
+    move(f, dt * (G.scare > 0 ? 2.6 : 3.6 * slow), foePick);
+    const [fx, fy] = pos(f);
+    if (Math.hypot(fx - mx, fy - my) > .62) continue;
+    if (G.scare > 0) { Object.assign(f, { x: 7, y: 7, d: null, p: 0, hold: 3 }); continue; }
+    G.lives--; lives();
+    if (G.lives) { places(); $("tip").textContent = "Au! Ještě " + (G.lives === 1 ? "1 život" : G.lives + " životy") + "."; }
+    else {
+      G.on = false; S.tries++; save();
+      dialog("Kapr je v síti", "Životy došly. Zkus to znovu, podběráky budou o kousek pomalejší.", "Zkusit znovu", newGame);
+    }
+    return;
+  }
+}
+function draw(t) {
+  const c = ctx, m = G.me; if (!c) return;
+  c.clearRect(0, 0, W * T, H * T); c.drawImage(bg, 0, 0, W * T, H * T);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const v = G.dots[y][x]; if (!v) continue;
+    const X = (x + .5) * T, Y = (y + .5) * T;
+    if (v === 1) { c.fillStyle = "#f6e3b4"; c.beginPath(); c.arc(X, Y, T * .1, 0, 7); c.fill(); }
+    else {
+      const r = T * (.32 + (still ? 0 : Math.sin(t / 200) * .03));
+      c.fillStyle = "#ffd23f"; c.beginPath(); c.arc(X, Y, r, 0, 7); c.fill();
+      c.strokeStyle = "#b97d00"; c.lineWidth = T * .06; for (const k of [.35, .65]) { c.beginPath(); c.arc(X - r * .5, Y, r * k * 1.7, -.8, .8); c.stroke(); }
+    }
+  }
+  for (const f of G.foes) {
+    const [x, y] = pos(f), sc = G.scare > 0 && (G.scare > 2 || t % 400 < 200);
+    c.save(); c.translate((x + .5) * T, (y + .5) * T); net(c, T * 1.02, f.col, sc, f.d || [0, 1]); c.restore();
+  }
+  const [x, y] = pos(m); if (m.d && m.d[0]) m.face = m.d[0];
+  c.save(); c.translate((x + .5) * T, (y + .5) * T); c.scale(m.face, 1); if (m.d) c.rotate(m.d[1] * 1.2);
+  carp(c, T * 1.12, m.d ? .5 + .5 * Math.sin(t / 55) : .3); c.restore();
+}
+let last = 0;
+function loop(t) {
+  const dt = Math.min(.05, (t - last) / 1000); last = t;
+  if (S.stage === "game" && G) { if (G.on) tick(dt); draw(t); }
+  requestAnimationFrame(loop);
+}
+let anchor = null;
+$("game").addEventListener("pointerdown", e => { anchor = [e.clientX, e.clientY]; });
+$("game").addEventListener("pointermove", e => {
+  if (!anchor) return;
+  const dx = e.clientX - anchor[0], dy = e.clientY - anchor[1];
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 16) return;
+  steer(Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)]);
+  anchor = [e.clientX, e.clientY];
+});
+for (const n of ["pointerup", "pointercancel"]) addEventListener(n, () => { anchor = null; });
+
+// ---------- kolo 2: sudoku ----------
+const given = [...PUZZLE].map(Number);
+const near = (i, j) => (i / 9 | 0) === (j / 9 | 0) || i % 9 === j % 9 || ((i / 27 | 0) === (j / 27 | 0) && (i % 9 / 3 | 0) === (j % 9 / 3 | 0));
+const answer = (() => {
+  const b = given.slice();
+  const go = () => {
+    let best = -1, opts = null;
+    for (let i = 0; i < 81; i++) if (!b[i]) {
+      const o = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(v => !b.some((w, j) => w === v && near(i, j)));
+      if (!opts || o.length < opts.length) { best = i; opts = o; }
+    }
+    if (best < 0) return true;
+    for (const v of opts) { b[best] = v; if (go()) return true; }
+    b[best] = 0; return false;
+  };
+  go(); return b;
+})();
+let sel = -1, pen = false, undo = [];
+$("board").innerHTML = given.map((_, i) => `<button data-i="${i}"></button>`).join("");
+$("keys").innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-n="${n}">${n}<small></small></button>`).join("");
+const cells = [...$("board").children];
+function startSud() {
+  if (!S.b || S.puzzle !== PUZZLE) { S.puzzle = PUZZLE; S.b = given.slice();   // jiné zadání = začít čistě
+    S.notes = given.map(() => []); S.errors = 0; S.hints = 3; save(); }
+  undo = []; if (sel < 0) sel = given.indexOf(0); paint();
+}
+function paint() {
+  const v = sel >= 0 ? S.b[sel] : 0;
+  cells.forEach((el, i) => {
+    const x = S.b[i], c = [];
+    if (i % 9 === 2 || i % 9 === 5) c.push("r");
+    if ((i / 9 | 0) === 2 || (i / 9 | 0) === 5) c.push("b");
+    if (given[i]) c.push("g");
+    if (x && x !== answer[i]) c.push("bad");
+    if (i === sel) c.push("sel"); else if (v && x === v) c.push("same"); else if (sel >= 0 && near(i, sel)) c.push("peer");
+    el.className = c.join(" ");
+    el.innerHTML = x || !S.notes[i].length ? (x || "") : `<span class="n">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => S.notes[i].includes(n) ? (n === v ? `<b>${n}</b>` : `<span>${n}</span>`) : "<i></i>").join("")}</span>`;
+    el.setAttribute("aria-label", `Řádek ${(i / 9 | 0) + 1}, sloupec ${i % 9 + 1}: ${x || "prázdné"}${c.includes("bad") ? ", chybně" : ""}`);
+  });
+  [...$("keys").children].forEach((k, j) => {
+    const left = 9 - S.b.filter((x, i) => x === j + 1 && x === answer[i]).length;
+    k.lastChild.textContent = left; k.disabled = !left;
+  });
+  $("err").textContent = "Chyby: " + S.errors;
+  $("pen").setAttribute("aria-pressed", pen); $("pen").textContent = pen ? "Tužka: ano" : "Tužka: ne";
+  $("hint").textContent = `Poradit (${S.hints})`; $("hint").disabled = !S.hints; $("hint").style.opacity = S.hints ? 1 : .4;
+  $("undo").style.opacity = undo.length ? 1 : .4;
+}
+const locked = i => i < 0 || given[i] || S.b[i] === answer[i];
+function mark() { undo.push(JSON.stringify([S.b, S.notes, sel])); }
+function put(n, viaHint) {
+  if (locked(sel)) return;
+  if (pen && !viaHint) {
+    if (S.b[sel]) return;
+    mark(); const a = S.notes[sel]; S.notes[sel] = a.includes(n) ? a.filter(x => x !== n) : [...a, n];
+  } else {
+    if (S.b[sel] === n) return;
+    mark(); S.b[sel] = n;
+    if (n === answer[sel]) { S.notes[sel] = []; S.notes = S.notes.map((a, i) => near(i, sel) ? a.filter(x => x !== n) : a); }
+    else S.errors++;
+  }
+  save(); paint();
+  if (S.b.every((x, i) => x === answer[i])) dialog("Vyluštěno!", "Ježíšek ti tu něco nechal.", "Rozbalit dárek", () => show("end"));
+}
+$("board").onclick = e => { const b = e.target.closest("button"); if (b) { sel = +b.dataset.i; paint(); } };
+$("keys").onclick = e => { const b = e.target.closest("button"); if (b) put(+b.dataset.n); };
+$("pen").onclick = () => { pen = !pen; paint(); };
+$("erase").onclick = () => { if (locked(sel) || (!S.b[sel] && !S.notes[sel].length)) return; mark(); if (S.b[sel]) S.b[sel] = 0; else S.notes[sel] = []; save(); paint(); };
+$("undo").onclick = () => { if (!undo.length) return; [S.b, S.notes, sel] = JSON.parse(undo.pop()); save(); paint(); };
+$("hint").onclick = () => {
+  if (!S.hints) return;
+  if (locked(sel)) sel = S.b.findIndex((x, i) => x !== answer[i]);
+  S.hints--; put(answer[sel], true);
+};
+
+// ---------- ovládání, start ----------
+addEventListener("keydown", e => {
+  if (!$("over").hidden) return;
+  const d = DIRS[e.key];
+  if (S.stage === "game" && d) { e.preventDefault(); steer(d); }
+  if (S.stage === "sud") {
+    if (d) { e.preventDefault(); const x = sel % 9 + d[0], y = (sel / 9 | 0) + d[1]; if (x >= 0 && x < 9 && y >= 0 && y < 9) { sel = y * 9 + x; paint(); } }
+    else if (/^[1-9]$/.test(e.key)) put(+e.key);
+    else if (e.key === "Backspace" || e.key === "Delete") $("erase").click();
+  }
+});
+$("start").onclick = () => {
+  try { const p = document.documentElement.requestFullscreen?.(); if (p) p.catch(() => {}); } catch (e) {}
+  show("game");
+};
+$("where").onclick = () => money($("money").hidden);
+$("again").onclick = () => { S = { stage: "intro", tries: 0, b: null, notes: null, errors: 0, hints: 3 }; sel = -1; show("intro"); };
+const ro = new ResizeObserver(() => { if (S.stage === "game") size(); if (S.stage === "intro") poster(); });
+ro.observe($("field")); ro.observe($("poster"));
+
+function boot(d) {
+  const view = { "#nahled-sudoku": "sud", "#nahled-cil": "end" }[location.hash];
+  if (view) { preview = true; show(view); }
+  else {
+    try { S = { ...S, ...(d && d.stage ? d : JSON.parse(localStorage.getItem(KEY) || "{}")) }; } catch (e) {}
+    show(S.stage);
+  }
+  requestAnimationFrame(loop);
+}
+window.claude?.hot?.snapshot?.(() => S);
+if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data);
+</script>
+</body>
+</html>
